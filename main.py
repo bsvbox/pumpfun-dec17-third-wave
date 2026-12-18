@@ -34,24 +34,24 @@ import makefun_bot  # noqa: E402
 
 SOL = makefun_bot.LAMPORTS_PER_SOL
 
-LOOKBACK = 25
-CONFIRM = 5
-WAVE_STRONG = 0.45
-WAVE_WEAK = 0.32
-RESERVES_MIN = 8 * SOL
-RESERVES_MAX = 80 * SOL
-STAKE_STRONG = 60 * SOL // 100
-STAKE_WEAK = 10 * SOL // 100
-STAKE_ADD = 30 * SOL // 100
-MIN_BUY = SOL // 100
-STOP_LOSS = 0.18
-HOLD_MAX = 375
-COOLDOWN = 2000
-ADD_GAIN = 0.50
-ADD_MAX = 2
-ADD_GAP = 90
-BUY_SLIPPAGE_BPS = 2_500
-SELL_SLIPPAGE_BPS = 5_000
+LOOKBACK = 25              # slots over which the wave is measured
+CONFIRM = 5                # price must still be above this many slots back
+WAVE_STRONG = 0.45         # +45% in 25 slots: full-size entry
+WAVE_WEAK = 0.32           # +32% in 25 slots: filler, only behind pace
+RESERVES_MIN = 8 * SOL     # skip curves too thin to exit
+RESERVES_MAX = 80 * SOL    # skip curves already near graduation
+STAKE_STRONG = 60 * SOL // 100   # 0.60 SOL on a confirmed wave
+STAKE_WEAK = 10 * SOL // 100     # 0.10 SOL on a filler
+STAKE_ADD = 30 * SOL // 100      # 0.30 SOL pyramid add
+MIN_BUY = SOL // 100       # 0.01 SOL round-trip minimum
+STOP_LOSS = 0.18           # cut losers at -18%
+HOLD_MAX = 375             # slots, about two and a half minutes
+COOLDOWN = 2000            # slots before re-entering the same coin
+ADD_GAIN = 0.50            # pyramid only into +50% winners
+ADD_MAX = 2                # at most two adds per position
+ADD_GAP = 90               # slots between adds on one coin
+BUY_SLIPPAGE_BPS = 2_500   # waves move fast; allow 25% slippage
+SELL_SLIPPAGE_BPS = 5_000  # exits must fill; allow 50% slippage
 
 history = defaultdict(list)
 last_entry = {}
@@ -185,7 +185,7 @@ def on_batch(state, batch):
         if not base or not recent or now <= recent:
             continue
         wave = now / base - 1
-        behind_pace = entries * 54_000 < 42 * (slot - start_slot)
+        behind_pace = entries * 54_000 < 42 * (slot - start_slot)  # 42 entries per 6h pace
         if wave >= WAVE_STRONG:
             candidates.append((2, wave, mint))
         elif behind_pace and wave >= WAVE_WEAK:
